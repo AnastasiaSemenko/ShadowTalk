@@ -1,0 +1,16 @@
+{
+  "name": "ml-kem-webrtc-chat",
+  "version": "1.0.0",
+  "description": "ML-KEM-768 + WebRTC P2P Chat",
+  "scripts": {
+    "start": "npx http-server -p 8080 -o",
+    "start-python": "python -m http.server 8080",
+    "serve": "npx serve -p 8080",
+    "browser": "start http://localhost:8080"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "http-server": "^14.1.1",
+    "serve": "^14.0.0"
+  }
+}

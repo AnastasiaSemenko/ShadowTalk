@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ML-KEM-768 + WebRTC P2P Чат</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 1200px;
+            width: 100%;
+            padding: 30px;
+            max-height: 98vh;
+            overflow-y: auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .header h1 {
+            color: #2d3748;
+            font-size: 2rem;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            color: #718096;
+            font-size: 0.95rem;
+        }
+
+        .fingerprint {
+            background: #f7fafc;
+            padding: 10px 20px;
+            border-radius: 10px;
+            display: inline-block;
+            margin-top: 10px;
+            font-family: monospace;
+            font-size: 0.9rem;
+            color: #2d3748;
+            border: 1px solid #e2e8f0;
+        }
+
+        .grid-2col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .grid-2col {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: #f7fafc;
+            border-radius: 15px;
+            padding: 20px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .card h3 {
+            color: #2d3748;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card h3 .badge {
+            background: #667eea;
+            color: white;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+        }
+
+        .key-display {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            font-family: monospace;
+            font-size: 0.75rem;
+            word-break: break-all;
+            max-height: 150px;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 10px;
+            position: relative;
+        }
+
+        .key-display .label {
+            position: absolute;
+            top: -10px;
+            left: 10px;
+            background: #667eea;
+            color: white;
+            padding: 0 10px;
+            border-radius: 5px;
+            font-size: 0.7rem;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+            margin: 5px;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5a67d8;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-success {
+            background: #48bb78;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #38a169;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(72, 187, 120, 0.4);
+        }
+
+        .btn-danger {
+            background: #fc8181;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #f56565;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(252, 129, 129, 0.4);
+        }
+
+        .btn-warning {
+            background: #ed8936;
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #dd6b20;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(237, 137, 54, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .status-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+
+        .status-connected {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+
+        .status-disconnected {
+            background: #fed7d7;
+            color: #9b2c2c;
+        }
+
+        .status-connecting {
+            background: #fefcbf;
+            color: #744210;
+        }
+
+        .chat-area {
+            background: white;
+            border-radius: 15px;
+            padding: 15px;
+            border: 1px solid #e2e8f0;
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+            min-height: 200px;
+        }
+
+        .message {
+            margin-bottom: 10px;
+            padding: 10px 15px;
+            border-radius: 10px;
+            max-width: 80%;
+            animation: slideIn 0.3s ease;
+        }
+
+        .message.sent {
+            background: #667eea;
+            color: white;
+            margin-left: auto;
+        }
+
+        .message.received {
+            background: #edf2f7;
+            color: #2d3748;
+        }
+
+        .message.system {
+            background: #fefcbf;
+            color: #744210;
+            text-align: center;
+            max-width: 100%;
+            font-size: 0.85rem;
+        }
+
+        .message .timestamp {
+            font-size: 0.7rem;
+            opacity: 0.7;
+            display: block;
+            margin-top: 3px;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .input-group input {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .qr-container {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        #qrcode {
+            display: inline-block;
+            background: white;
+            padding: 10px;
+            border-radius: 10px;
+        }
+
+        .steps {
+            background: #ebf8ff;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            font-size: 0.9rem;
+        }
+
+        .steps ol {
+            margin-left: 20px;
+            color: #2d3748;
+        }
+
+        .steps li {
+            margin-bottom: 5px;
+        }
+
+        .log-area {
+            background: #1a202c;
+            color: #a0aec0;
+            padding: 15px;
+            border-radius: 10px;
+            font-family: monospace;
+            font-size: 0.8rem;
+            max-height: 150px;
+            overflow-y: auto;
+            margin-top: 15px;
+        }
+
+        .log-area .log-entry {
+            padding: 2px 0;
+            border-bottom: 1px solid #2d3748;
+        }
+
+        .log-area .log-entry.error {
+            color: #fc8181;
+        }
+
+        .log-area .log-entry.success {
+            color: #68d391;
+        }
+
+        .log-area .log-entry.info {
+            color: #63b3ed;
+        }
+
+        .flex-center {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .mt-10 { margin-top: 10px; }
+        .mt-20 { margin-top: 20px; }
+        .mb-10 { margin-bottom: 10px; }
+        .text-center { text-align: center; }
+        .w-full { width: 100%; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<div class="container" id="app">
+    <!-- Header -->
+    <div class="header">
+        <h1>🔐 ML-KEM-768 + WebRTC</h1>
+        <p>Квантово-устойчивый P2P обмен ключами и защищенный чат</p>
+        <div class="fingerprint" id="fingerprintDisplay">
+            🔑 Отпечаток: <span id="fingerprintValue">Загрузка...</span>
+        </div>
+    </div>
+
+    <!-- Status -->
+    <div class="flex-center mb-10">
+            <span class="status-indicator status-disconnected" id="statusIndicator">
+                ⚪ Не подключено
+            </span>
+        <span style="font-size:0.9rem; color:#718096;" id="roleDisplay">Роль: Не определена</span>
+    </div>
+
+    <!-- Main Grid -->
+    <div class="grid-2col">
+        <!-- Left: Key Management -->
+        <div class="card">
+            <h3>🔑 Управление ключами</h3>
+            <div class="key-display" id="publicKeyDisplay">
+                <span class="label">Публичный ключ</span>
+                <div id="publicKeyContent">Загрузка...</div>
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-primary" onclick="copyPublicKey()">📋 Копировать ключ</button>
+                <button class="btn btn-warning" onclick="showQR()">📱 Показать QR</button>
+                <button class="btn btn-danger" onclick="generateNewKeys()">🔄 Новые ключи</button>
+            </div>
+            <div id="qrContainer" class="qr-container hidden">
+                <div id="qrcode"></div>
+                <button class="btn btn-sm mt-10" onclick="hideQR()">Закрыть</button>
+            </div>
+        </div>
+
+        <!-- Right: Connection -->
+        <div class="card">
+            <h3>🔗 Установка соединения</h3>
+            <div class="btn-group">
+                <button class="btn btn-success" onclick="initiateConnection()">📤 Инициировать</button>
+                <button class="btn btn-primary" onclick="showOfferInput()">📥 Ответить</button>
+                <button class="btn btn-danger" onclick="resetConnection()">🔄 Сброс</button>
+            </div>
+
+            <div id="offerInputArea" class="hidden mt-10">
+                <textarea id="offerInput" placeholder="Вставьте зашифрованный Offer..." rows="3" style="width:100%; padding:10px; border-radius:10px; border:1px solid #e2e8f0;"></textarea>
+                <div class="btn-group">
+                    <button class="btn btn-success" onclick="processOffer()">✅ Обработать Offer</button>
+                    <button class="btn btn-warning" onclick="showAnswerInput()">📥 Ввести Answer</button>
+                </div>
+            </div>
+
+            <div id="answerInputArea" class="hidden mt-10">
+                <textarea id="answerInput" placeholder="Вставьте зашифрованный Answer..." rows="3" style="width:100%; padding:10px; border-radius:10px; border:1px solid #e2e8f0;"></textarea>
+                <button class="btn btn-success" onclick="processAnswer()">✅ Завершить соединение</button>
+            </div>
+
+            <div class="steps">
+                <strong>📖 Инструкция:</strong>
+                <ol>
+                    <li>Скопируйте свой публичный ключ и отправьте собеседнику</li>
+                    <li>Получите ключ собеседника и вставьте его при инициации</li>
+                    <li>Обменяйтесь зашифрованными Offer/Answer</li>
+                    <li>Наслаждайтесь защищенным чатом!</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat -->
+    <div class="card mt-20">
+        <h3>💬 Защищенный чат</h3>
+        <div class="chat-area" id="chatMessages">
+            <div class="message system">💡 Ожидайте подключения...</div>
+        </div>
+        <div class="input-group">
+            <input type="text" id="messageInput" placeholder="Введите сообщение..." disabled>
+            <button class="btn btn-primary" id="sendButton" onclick="sendMessage()" disabled>📤 Отправить</button>
+        </div>
+    </div>
+
+    <!-- Log -->
+    <div class="log-area" id="logArea">
+        <div class="log-entry info">🟢 Система инициализирована</div>
+    </div>
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="ml-kem.js"></script>
+<script src="webrtc-manager.js"></script>
+<script src="ui-controller.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
